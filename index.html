@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WATCHWORTHY — AI Movie Matchmaker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #07070f;
+      --surface: #0e0e1a;
+      --surface-2: #151525;
+      --border: #1e1e35;
+      --gold: #c8a96e;
+      --gold-dim: #8a7149;
+      --red: #e74c3c;
+      --green: #2ecc71;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --yellow: #f1c40f;
+      --text-primary: #eae6dc;
+      --text-secondary: #8888a0;
+      --text-muted: #44445a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Noise grain texture */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.03;
+      pointer-events: none;
+      z-index: 9999;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    }
+
+    /* ============ APP HEADER ============ */
+    .app-header {
+      text-align: center;
+      padding: 2rem 1rem 1.5rem;
+    }
+    .app-header h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.5rem;
+      color: var(--gold);
+      letter-spacing: 0.2em;
+      font-weight: 700;
+    }
+    .app-header .tagline {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+      letter-spacing: 0.05em;
+    }
+
+    /* ============ SCREENS ============ */
+    .screen {
+      display: none;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 0 1.5rem 3rem;
+      animation: fadeIn 0.5s ease;
+    }
+    .screen.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* ============ API KEY SCREEN ============ */
+    .apikey-header {
+      text-align: center;
+      padding: 3rem 1.5rem 2rem;
+    }
+    .apikey-header .app-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.5rem;
+      color: var(--gold);
+      letter-spacing: 0.2em;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+    .apikey-header .slogan {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-style: italic;
+      margin-bottom: 1.5rem;
+    }
+    .apikey-header .made-by {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+    .apikey-header .made-by a {
+      color: var(--gold-dim);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .apikey-header .made-by a:hover {
+      color: var(--gold);
+    }
+    .apikey-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 3rem;
+      text-align: center;
+      max-width: 420px;
+      margin: 0 auto 4rem;
+    }
+    .apikey-card h2 {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      letter-spacing: 0.1em;
+      margin-bottom: 1.5rem;
+    }
+    .apikey-card input {
+      width: 100%;
+      padding: 1rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+    }
+    .apikey-card input:focus {
+      outline: none;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(200, 169, 110, 0.2);
+    }
+    .apikey-card button {
+      width: 100%;
+      padding: 1rem;
+      background: var(--gold);
+      color: var(--bg);
+      border: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .apikey-card button:hover {
+      opacity: 0.9;
+    }
+    .apikey-card .note {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 1rem;
+      line-height: 1.5;
+    }
+
+    /* ============ INPUT SCREEN ============ */
+    .input-card {
+      background: var(--surface);
+      border: 1px solid var(--gold);
+      padding: 2rem;
+    }
+    .input-section {
+      margin-bottom: 2rem;
+    }
+    .input-section label {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--gold);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 0.75rem;
+    }
+    .input-section textarea {
+      width: 100%;
+      min-height: 120px;
+      padding: 1rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem;
+      resize: vertical;
+    }
+    .input-section textarea:focus {
+      outline: none;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(200, 169, 110, 0.2);
+    }
+    .input-section textarea::placeholder {
+      color: var(--text-muted);
+    }
+    .avoid-textarea {
+      min-height: 70px;
+    }
+
+    /* Filter pills */
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .pill {
+      padding: 0.5rem 1rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .pill:hover {
+      color: var(--text-primary);
+      border-color: var(--gold-dim);
+    }
+    .pill.selected {
+      background: var(--gold);
+      color: var(--bg);
+      border-color: var(--gold);
+      font-weight: 500;
+    }
+
+    /* Find button */
+    .find-btn {
+      width: 100%;
+      padding: 1.25rem;
+      background: var(--gold);
+      color: var(--bg);
+      border: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      margin-top: 0.5rem;
+      transition: opacity 0.2s;
+    }
+    .find-btn:hover {
+      opacity: 0.9;
+    }
+    .find-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .error-msg {
+      color: var(--red);
+      font-size: 0.85rem;
+      margin-top: 1rem;
+      display: none;
+    }
+    .error-msg.visible {
+      display: block;
+    }
+
+    /* ============ LOADING SCREEN ============ */
+    .loading-screen {
+      text-align: center;
+      padding: 4rem 2rem;
+    }
+    .loading-dots {
+      display: flex;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-bottom: 3rem;
+    }
+    .loading-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--gold);
+      border-radius: 50%;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    .loading-dot:nth-child(2) { animation-delay: 0.2s; }
+    .loading-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; transform: scale(0.8); }
+      50% { opacity: 1; transform: scale(1); }
+    }
+    .loading-text {
+      font-size: 1.2rem;
+      color: var(--gold);
+      font-family: 'Playfair Display', serif;
+      min-height: 2rem;
+      margin-bottom: 0.5rem;
+    }
+    .loading-text span {
+      display: none;
+      opacity: 0;
+      transition: opacity 0.5s ease;
+    }
+    .loading-text span.visible {
+      display: inline;
+      opacity: 1;
+    }
+    .loading-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* ============ RESULTS SCREEN ============ */
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .find-again-btn {
+      padding: 0.75rem 1.5rem;
+      background: transparent;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .find-again-btn:hover {
+      background: var(--gold);
+      color: var(--bg);
+    }
+
+    /* Movie card */
+    .movie-card {
+      background: var(--surface);
+      border-top: 3px solid var(--gold);
+      padding: 2rem;
+      margin-bottom: 2rem;
+      animation: cardFadeIn 0.6s ease backwards;
+    }
+    .movie-card:nth-child(1) { animation-delay: 0s; }
+    .movie-card:nth-child(2) { animation-delay: 0.1s; }
+    .movie-card:nth-child(3) { animation-delay: 0.2s; }
+    .movie-card:nth-child(4) { animation-delay: 0.3s; }
+    .movie-card:nth-child(5) { animation-delay: 0.4s; }
+    @keyframes cardFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .card-header {
+      margin-bottom: 1.5rem;
+    }
+    .movie-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.8rem;
+      color: var(--gold);
+      margin-bottom: 0.25rem;
+    }
+    .movie-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 0.5rem;
+    }
+    .genre-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin-bottom: 1rem;
+    }
+    .genre-pill {
+      padding: 0.25rem 0.6rem;
+      background: var(--surface-2);
+      font-size: 0.65rem;
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+    .vibe-section {
+      margin: 1rem 0;
+    }
+    .vibe-score {
+      font-family: 'Playfair Display', serif;
+      font-size: 3rem;
+      color: var(--gold);
+      line-height: 1;
+    }
+    .vibe-label {
+      font-size: 0.65rem;
+      color: var(--gold);
+      letter-spacing: 0.2em;
+      margin-bottom: 0.25rem;
+    }
+    .vibe-reason {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      font-style: italic;
+      margin-top: 0.5rem;
+    }
+
+    /* Ratings row */
+    .ratings-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 1.5rem 0;
+    }
+    .rating-badge {
+      padding: 0.4rem 0.75rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+    .rating-imdb {
+      background: rgba(241, 196, 15, 0.2);
+      color: var(--yellow);
+    }
+    .rating-rt-high {
+      background: rgba(46, 204, 113, 0.2);
+      color: var(--green);
+    }
+    .rating-rt-low {
+      background: rgba(231, 76, 60, 0.2);
+      color: var(--red);
+    }
+    .rating-mc-high {
+      background: rgba(46, 204, 113, 0.2);
+      color: var(--green);
+    }
+    .rating-mc-mid {
+      background: rgba(241, 196, 15, 0.2);
+      color: var(--yellow);
+    }
+    .rating-mc-low {
+      background: rgba(231, 76, 60, 0.2);
+      color: var(--red);
+    }
+
+    /* Where to watch */
+    .where-to-watch {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 1rem 0;
+    }
+    .platform-pill {
+      padding: 0.35rem 0.75rem;
+      font-size: 0.7rem;
+    }
+    .platform-netflix { background: rgba(229, 9, 20, 0.3); color: #e50914; }
+    .platform-prime { background: rgba(0, 168, 225, 0.3); color: #00a8e1; }
+    .platform-hotstar { background: rgba(139, 92, 246, 0.3); color: var(--purple); }
+    .platform-youtube { background: rgba(255, 0, 0, 0.3); color: #ff0000; }
+
+    .honest-desc {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin: 1.5rem 0;
+    }
+
+    /* Strengths & Weaknesses */
+    .sw-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin: 1.5rem 0;
+    }
+    @media (max-width: 500px) {
+      .sw-row { grid-template-columns: 1fr; }
+    }
+    .strengths-box, .weaknesses-box {
+      padding: 1rem;
+    }
+    .strengths-box {
+      border-left: 3px solid var(--green);
+    }
+    .weaknesses-box {
+      border-left: 3px solid var(--red);
+    }
+    .sw-title {
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      color: var(--text-muted);
+      margin-bottom: 0.5rem;
+    }
+    .sw-list {
+      list-style: none;
+    }
+    .sw-list li {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.25rem;
+      padding-left: 1rem;
+      position: relative;
+    }
+    .sw-list li::before {
+      content: '•';
+      position: absolute;
+      left: 0;
+    }
+    .strengths-box .sw-list li::before { color: var(--green); }
+    .weaknesses-box .sw-list li::before { color: var(--red); }
+
+    /* Movie details row */
+    .details-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 1rem 0;
+    }
+    .detail-pill {
+      padding: 0.4rem 0.8rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+    }
+    .rewatch-reason {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-style: italic;
+      margin-top: 0.25rem;
+    }
+    .similar-to {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin: 1rem 0;
+    }
+    .similar-to strong {
+      color: var(--gold);
+    }
+    .cast-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      margin: 1rem 0;
+    }
+    .cast-tag {
+      padding: 0.25rem 0.5rem;
+      background: var(--surface-2);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    /* Convince Me */
+    .convince-btn {
+      width: 100%;
+      padding: 1rem;
+      background: transparent;
+      border: 2px solid var(--gold);
+      color: var(--gold);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      margin-top: 1rem;
+      transition: all 0.2s;
+    }
+    .convince-btn:hover {
+      background: rgba(200, 169, 110, 0.1);
+    }
+    .convince-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.4s ease, opacity 0.3s ease;
+      opacity: 0;
+    }
+    .convince-content.open {
+      max-height: 500px;
+      opacity: 1;
+    }
+    .convince-inner {
+      margin-top: 1rem;
+      padding: 1.5rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      box-shadow: 0 0 20px rgba(200, 169, 110, 0.1);
+    }
+    .convince-text {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.1rem;
+      font-style: italic;
+      color: var(--gold);
+      line-height: 1.7;
+    }
+  </style>
+</head>
+<body>
+  <!-- API Key Screen -->
+  <div id="screen-apikey" class="screen active">
+    <div class="apikey-header">
+      <h1 class="app-name">WATCHWORTHY</h1>
+      <p class="slogan">The AI that finds your perfect watch.</p>
+      <p class="made-by">Made by Nirbhay Singh Jain · <a href="https://www.linkedin.com/in/nirbhay-singh-jain" target="_blank" rel="noopener noreferrer">LinkedIn</a></p>
+    </div>
+    <div class="apikey-card">
+      <h2>ENTER YOUR OPENROUTER API KEY</h2>
+      <input type="password" id="apikey-input" placeholder="sk-or-v1-..." autocomplete="off">
+      <button type="button" id="apikey-btn">Enter</button>
+      <p class="note">Get a free key at openrouter.ai — your key stays in your browser only.</p>
+      <p id="apikey-error" class="error-msg"></p>
+    </div>
+  </div>
+
+  <!-- Main app (header + screens) -->
+  <div id="main-app" style="display: none;">
+    <header class="app-header">
+      <h1>WATCHWORTHY</h1>
+      <p class="tagline">The AI that finds your perfect watch.</p>
+    </header>
+
+    <!-- Input Screen -->
+    <div id="screen-input" class="screen">
+      <div class="input-card">
+        <form id="mood-form">
+          <div class="input-section">
+            <label>WHAT'S YOUR MOOD RIGHT NOW?</label>
+            <textarea id="mood" required placeholder="Describe exactly how you're feeling right now... I want something that messes with my head but isn't too dark. Watching alone at midnight."></textarea>
+          </div>
+
+          <div class="input-section">
+            <label>Who are you watching with?</label>
+            <div class="pills" data-filter="watching_with" data-single="true">
+              <span class="pill" data-value="Alone">Alone</span>
+              <span class="pill" data-value="Date Night">Date Night</span>
+              <span class="pill" data-value="Friends">Friends</span>
+              <span class="pill" data-value="Family">Family</span>
+              <span class="pill" data-value="Parents">Parents</span>
+            </div>
+          </div>
+
+          <div class="input-section">
+            <label>Language</label>
+            <div class="pills" data-filter="language" data-single="false">
+              <span class="pill selected" data-value="Any Language">Any Language</span>
+              <span class="pill" data-value="Hindi">Hindi</span>
+              <span class="pill" data-value="English">English</span>
+              <span class="pill" data-value="Korean">Korean</span>
+              <span class="pill" data-value="Japanese">Japanese</span>
+              <span class="pill" data-value="Spanish">Spanish</span>
+              <span class="pill" data-value="French">French</span>
+            </div>
+          </div>
+
+          <div class="input-section">
+            <label>OTT Platform</label>
+            <div class="pills" data-filter="platform" data-single="false">
+              <span class="pill selected" data-value="Any Platform">Any Platform</span>
+              <span class="pill" data-value="Netflix">Netflix</span>
+              <span class="pill" data-value="Prime Video">Prime Video</span>
+              <span class="pill" data-value="Hotstar">Hotstar</span>
+              <span class="pill" data-value="YouTube Free">YouTube Free</span>
+            </div>
+          </div>
+
+          <div class="input-section">
+            <label>Runtime</label>
+            <div class="pills" data-filter="runtime" data-single="true">
+              <span class="pill selected" data-value="Any Length">Any Length</span>
+              <span class="pill" data-value="Under 90 min">Under 90 min</span>
+              <span class="pill" data-value="90–120 min">90–120 min</span>
+              <span class="pill" data-value="2–3 hours">2–3 hours</span>
+            </div>
+          </div>
+
+          <div class="input-section">
+            <label>Era</label>
+            <div class="pills" data-filter="era" data-single="true">
+              <span class="pill selected" data-value="Any Era">Any Era</span>
+              <span class="pill" data-value="Classic (pre-2000)">Classic (pre-2000)</span>
+              <span class="pill" data-value="2000s">2000s</span>
+              <span class="pill" data-value="2010s">2010s</span>
+              <span class="pill" data-value="Recent (2020+)">Recent (2020+)</span>
+            </div>
+          </div>
+
+          <div class="input-section">
+            <label>ANYTHING YOU WANT TO AVOID?</label>
+            <textarea id="avoid" class="avoid-textarea" placeholder="No superhero stuff, no sad endings, no slow burns..."></textarea>
+          </div>
+
+          <button type="submit" class="find-btn" id="find-btn">FIND MY MOVIES</button>
+          <p id="input-error" class="error-msg"></p>
+        </form>
+      </div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="screen-loading" class="screen">
+      <div class="loading-screen">
+        <div class="loading-dots">
+          <span class="loading-dot"></span>
+          <span class="loading-dot"></span>
+          <span class="loading-dot"></span>
+        </div>
+        <div class="loading-text">
+          <span class="visible">Analyzing your mood...</span>
+          <span>Scanning thousands of films...</span>
+          <span>Matching your vibe...</span>
+          <span>Finding your perfect watch...</span>
+        </div>
+        <p class="loading-hint">This takes about 15 seconds</p>
+      </div>
+    </div>
+
+    <!-- Results Screen -->
+    <div id="screen-results" class="screen">
+      <div class="results-header">
+        <h2 style="font-size: 1rem; color: var(--text-secondary);">Your 5 Matches</h2>
+        <button type="button" class="find-again-btn" id="find-again-btn">Find Again</button>
+      </div>
+      <div id="results-container"></div>
+      <p id="results-error" class="error-msg"></p>
+    </div>
+  </div>
+
+  <script>
+    // ============ APP STATE ============
+    const appState = {
+      apiKey: null,
+      isLoading: false,
+      results: null,
+      phase: 'apikey'
+    };
+
+    const SYSTEM_PROMPT = `You are WATCHWORTHY — a brutally honest, deeply knowledgeable film expert who recommends movies like a close friend who has seen everything. You give real opinions, not marketing copy. You acknowledge both strengths and weaknesses honestly. You never sugarcoat. You match movies to the user's specific emotional state, not just genre.
+
+You must respond ONLY with a valid JSON array of exactly 5 movie objects. No markdown, no explanation, no text outside the JSON. The JSON must follow this exact structure:
+
+[
+  {
+    "title": "Movie Title",
+    "year": 2019,
+    "language": "English",
+    "runtime_minutes": 132,
+    "genres": ["Thriller", "Sci-Fi"],
+    "director": "Director Name",
+    "top_cast": ["Actor 1", "Actor 2", "Actor 3"],
+    "where_to_watch": ["Netflix", "Prime Video"],
+    "imdb_rating": 8.4,
+    "rotten_tomatoes": 87,
+    "metacritic": 74,
+    "vibe_match_score": 94,
+    "vibe_match_reason": "2-3 sentences explaining exactly why this matches the user's specific mood and situation tonight",
+    "honest_description": "3-4 sentences describing the movie honestly as a friend would — what it actually feels like to watch it, not a Wikipedia synopsis",
+    "strengths": ["specific strength 1", "specific strength 2", "specific strength 3"],
+    "weaknesses": ["honest weakness 1", "honest weakness 2"],
+    "pace": "slow burn",
+    "mood_after_watching": "inspired",
+    "rewatch_worthy": true,
+    "rewatch_reason": "one sentence explaining why or why not",
+    "similar_to": "One famous movie everyone knows that this feels similar to",
+    "convince_me": "3 sentences. A brutally honest personal pitch specifically for this user based on their mood. Not generic. Talk directly to them. Make them want to watch it tonight."
+  }
+]
+
+CRITICAL RULES:
+- pace must be one of: "slow burn" | "balanced" | "fast paced" | "varies"
+- mood_after_watching must be one of: "inspired" | "disturbed" | "empty" | "happy" | "thoughtful" | "hyped" | "emotional" | "unsettled"
+- vibe_match_score must be between 70-99. Never give below 70 (you only recommend good matches) and never give 100 (nothing is perfect).
+- Be HONEST about weaknesses. Every movie has them.
+- where_to_watch must only include platforms the user selected, OR if "Any Platform" selected, include actual real streaming platforms where this movie is available.
+- Match language filter strictly. If user wants Hindi only, only recommend Hindi movies.
+- Respect the era filter strictly.
+- Respect runtime filter strictly.
+- The convince_me field must reference the user's specific mood and situation — not be generic.
+- Respond with ONLY the JSON array. No backticks, no markdown, nothing else.`;
+
+    const MOOD_EMOJI = {
+      inspired: '🔥',
+      disturbed: '😶',
+      empty: '🌑',
+      happy: '😊',
+      thoughtful: '🧠',
+      hyped: '⚡',
+      emotional: '💧',
+      unsettled: '😨'
+    };
+
+    const PLATFORM_CLASS = {
+      'Netflix': 'platform-netflix',
+      'Prime Video': 'platform-prime',
+      'Hotstar': 'platform-hotstar',
+      'YouTube Free': 'platform-youtube'
+    };
+
+    // ============ SCREEN MANAGEMENT ============
+    function showScreen(name) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      const el = document.getElementById('screen-' + name);
+      if (el) el.classList.add('active');
+
+      if (name === 'apikey') {
+        document.getElementById('main-app').style.display = 'none';
+      } else {
+        document.getElementById('main-app').style.display = 'block';
+        document.querySelectorAll('#main-app .screen').forEach(s => s.classList.remove('active'));
+        const mainEl = document.getElementById('screen-' + name);
+        if (mainEl) mainEl.classList.add('active');
+      }
+      appState.phase = name;
+    }
+
+    // ============ PILL SELECTION ============
+    document.querySelectorAll('.pills').forEach(container => {
+      container.addEventListener('click', (e) => {
+        const pill = e.target.closest('.pill');
+        if (!pill) return;
+        const single = container.dataset.single === 'true';
+
+        if (single) {
+          container.querySelectorAll('.pill').forEach(p => p.classList.remove('selected'));
+          pill.classList.add('selected');
+        } else {
+          // Multi-select: "Any X" deselects others when selected
+          const value = pill.dataset.value;
+          if (value.startsWith('Any ')) {
+            container.querySelectorAll('.pill').forEach(p => {
+              p.classList.remove('selected');
+              if (p === pill) p.classList.add('selected');
+            });
+          } else {
+            pill.classList.toggle('selected');
+            container.querySelector('.pill[data-value^="Any "]')?.classList.remove('selected');
+          }
+        }
+      });
+    });
+
+    // ============ API KEY ENTRY ============
+    document.getElementById('apikey-btn').addEventListener('click', () => submitApiKey());
+    document.getElementById('apikey-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') submitApiKey();
+    });
+
+    function submitApiKey() {
+      const input = document.getElementById('apikey-input');
+      const key = input.value.trim();
+      const errEl = document.getElementById('apikey-error');
+
+      if (!key) {
+        errEl.textContent = 'Please enter your API key.';
+        errEl.classList.add('visible');
+        return;
+      }
+
+      appState.apiKey = key;
+      errEl.classList.remove('visible');
+      errEl.textContent = '';
+      showScreen('input');
+    }
+
+    // ============ BUILD USER MESSAGE ============
+    function getFilterValues(filterName) {
+      const container = document.querySelector(`.pills[data-filter="${filterName}"]`);
+      if (!container) return [];
+      return [...container.querySelectorAll('.pill.selected')].map(p => p.dataset.value);
+    }
+
+    function buildUserMessage() {
+      const watchingWith = getFilterValues('watching_with');
+      const language = getFilterValues('language');
+      const platform = getFilterValues('platform');
+      const runtime = getFilterValues('runtime');
+      const era = getFilterValues('era');
+
+      return `Mood: ${document.getElementById('mood').value.trim()}
+Watching with: ${watchingWith[0] || 'Not specified'}
+Language preference: ${language.join(', ') || 'Any Language'}
+Platform: ${platform.join(', ') || 'Any Platform'}
+Runtime preference: ${runtime[0] || 'Any Length'}
+Era preference: ${era[0] || 'Any Era'}
+What to avoid: ${document.getElementById('avoid').value.trim() || 'Nothing specific'}
+
+Based on all of this, recommend exactly 5 movies that perfectly match this person tonight.`;
+    }
+
+    // ============ OPENROUTER API CALL ============
+    async function callOpenRouter() {
+      const userMessage = buildUserMessage();
+
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${appState.apiKey}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'http://localhost',
+          'X-Title': 'WATCHWORTHY'
+        },
+        body: JSON.stringify({
+          model: 'openrouter/auto',
+          max_tokens: 4000,
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'user', content: userMessage }
+          ]
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        if (response.status === 401 || (data.error && String(data.error).toLowerCase().includes('key'))) {
+          throw new Error('Invalid API key. Check your OpenRouter dashboard.');
+        }
+        throw new Error(data.error?.message || 'Something went wrong. Check your connection.');
+      }
+
+      let content = data.choices?.[0]?.message?.content?.trim() || '';
+      // Strip markdown code blocks if present
+      content = content.replace(/^```(?:json)?\s*|\s*```$/g, '');
+      let movies;
+      try {
+        movies = JSON.parse(content);
+      } catch (e) {
+        throw new Error('Couldn\'t parse recommendations. Try again.');
+      }
+      if (!Array.isArray(movies) || movies.length !== 5) {
+        throw new Error('Couldn\'t parse recommendations. Try again.');
+      }
+      return movies;
+    }
+
+    // ============ RENDER MOVIE CARD ============
+    function getPlatformClass(platform) {
+      return PLATFORM_CLASS[platform] || '';
+    }
+
+    function getRTClass(score) {
+      return score >= 60 ? 'rating-rt-high' : 'rating-rt-low';
+    }
+
+    function getMCClass(score) {
+      if (score >= 61) return 'rating-mc-high';
+      if (score >= 40) return 'rating-mc-mid';
+      return 'rating-mc-low';
+    }
+
+    function renderMovieCard(movie, index) {
+      const moodEmoji = MOOD_EMOJI[movie.mood_after_watching] || '🎬';
+      const rtClass = getRTClass(movie.rotten_tomatoes || 0);
+      const mcClass = getMCClass(movie.metacritic || 0);
+
+      const strengths = (movie.strengths || []).map(s => `<li>${escapeHtml(s)}</li>`).join('');
+      const weaknesses = (movie.weaknesses || []).map(w => `<li>${escapeHtml(w)}</li>`).join('');
+      const cast = (movie.top_cast || []).slice(0, 3).map(c => `<span class="cast-tag">${escapeHtml(c)}</span>`).join('');
+      const genres = (movie.genres || []).map(g => `<span class="genre-pill">${escapeHtml(g)}</span>`).join('');
+      const platforms = (movie.where_to_watch || []).map(p => {
+        const cls = getPlatformClass(p);
+        return `<span class="platform-pill ${cls}">${escapeHtml(p)}</span>`;
+      }).join('');
+
+      return `
+        <div class="movie-card" data-index="${index}">
+          <div class="card-header">
+            <h3 class="movie-title">${escapeHtml(movie.title)}</h3>
+            <p class="movie-meta">${movie.year || '—'} · ${escapeHtml(movie.language || '—')} · ${movie.runtime_minutes || '—'} min · ${escapeHtml(movie.director || '—')}</p>
+            <div class="genre-pills">${genres}</div>
+            <div class="vibe-section">
+              <div class="vibe-label">VIBE MATCH</div>
+              <div class="vibe-score">${movie.vibe_match_score || '—'}%</div>
+              <p class="vibe-reason">${escapeHtml(movie.vibe_match_reason || '')}</p>
+            </div>
+          </div>
+          <div class="ratings-row">
+            <span class="rating-badge rating-imdb">IMDb: ⭐ ${movie.imdb_rating ?? '—'}/10</span>
+            <span class="rating-badge ${rtClass}">RT: 🍅 ${movie.rotten_tomatoes ?? '—'}%</span>
+            <span class="rating-badge ${mcClass}">MC: ${movie.metacritic ?? '—'}</span>
+          </div>
+          <div class="where-to-watch">${platforms}</div>
+          <p class="honest-desc">${escapeHtml(movie.honest_description || '')}</p>
+          <div class="sw-row">
+            <div class="strengths-box">
+              <div class="sw-title">STRENGTHS</div>
+              <ul class="sw-list">${strengths || '<li>—</li>'}</ul>
+            </div>
+            <div class="weaknesses-box">
+              <div class="sw-title">WEAKNESSES</div>
+              <ul class="sw-list">${weaknesses || '<li>—</li>'}</ul>
+            </div>
+          </div>
+          <div class="details-row">
+            <span class="detail-pill">PACE: ${escapeHtml(String(movie.pace || '—'))}</span>
+            <span class="detail-pill">MOOD AFTER: ${moodEmoji} ${escapeHtml(String(movie.mood_after_watching || '—'))}</span>
+            <span class="detail-pill">REWATCH: ${movie.rewatch_worthy ? '♾ YES' : '✗ NO'}</span>
+          </div>
+          ${movie.rewatch_reason ? `<p class="rewatch-reason">${escapeHtml(movie.rewatch_reason)}</p>` : ''}
+          <p class="similar-to">If you liked <strong>${escapeHtml(movie.similar_to || '—')}</strong>, you'll feel at home here.</p>
+          <div class="cast-tags">${cast}</div>
+          <button type="button" class="convince-btn" data-index="${index}">CONVINCE ME</button>
+          <div class="convince-content" id="convince-${index}">
+            <div class="convince-inner">
+              <p class="convince-text">${escapeHtml(movie.convince_me || '')}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function renderResults(movies) {
+      const container = document.getElementById('results-container');
+      container.innerHTML = movies.map((m, i) => renderMovieCard(m, i)).join('');
+
+      container.querySelectorAll('.convince-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = btn.dataset.index;
+          const content = document.getElementById('convince-' + idx);
+          content.classList.toggle('open');
+          btn.textContent = content.classList.contains('open') ? 'COLLAPSE' : 'CONVINCE ME';
+        });
+      });
+    }
+
+    // ============ FORM SUBMIT ============
+    document.getElementById('mood-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('find-btn');
+      const errEl = document.getElementById('input-error');
+      const resultsErr = document.getElementById('results-error');
+
+      errEl.classList.remove('visible');
+      resultsErr.classList.remove('visible');
+
+      if (!appState.apiKey) {
+        showScreen('apikey');
+        return;
+      }
+
+      btn.disabled = true;
+      appState.isLoading = true;
+      showScreen('loading');
+
+      try {
+        const movies = await callOpenRouter();
+        appState.results = movies;
+        document.getElementById('results-error').innerHTML = '';
+        document.getElementById('results-error').classList.remove('visible');
+        renderResults(movies);
+        showScreen('results');
+      } catch (err) {
+        const msg = err.message || 'Something went wrong. Check your connection.';
+        if (appState.phase === 'loading') {
+          document.getElementById('results-container').innerHTML = '';
+          showScreen('results');
+          resultsErr.textContent = msg + ' ';
+          const retryBtn = document.createElement('button');
+          retryBtn.className = 'find-again-btn';
+          retryBtn.textContent = 'Retry';
+          retryBtn.onclick = () => document.getElementById('mood-form').requestSubmit();
+          resultsErr.appendChild(retryBtn);
+          resultsErr.classList.add('visible');
+        } else {
+          errEl.textContent = msg;
+          errEl.classList.add('visible');
+        }
+      } finally {
+        btn.disabled = false;
+        appState.isLoading = false;
+      }
+    });
+
+    document.getElementById('find-again-btn').addEventListener('click', () => {
+      document.getElementById('results-error').classList.remove('visible');
+      document.getElementById('results-error').innerHTML = '';
+      showScreen('input');
+    });
+
+    // Loading text cycling - one message fades in/out every 2 seconds
+    (function initLoadingCycle() {
+      const loadingSpans = document.querySelectorAll('.loading-text span');
+      let idx = 0;
+      setInterval(() => {
+        loadingSpans.forEach((s, i) => s.classList.toggle('visible', i === idx));
+        idx = (idx + 1) % loadingSpans.length;
+      }, 2000);
+    })();
+  </script>
+</body>
+</html>
